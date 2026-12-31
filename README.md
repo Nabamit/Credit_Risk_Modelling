@@ -1,14 +1,14 @@
 # Credit Risk Modelling
 
-A lender loses money when borrowers do not pay back their loans. This project studies 32,409 loans. It finds **who defaults more often**, builds a **model** that gives each applicant a risk score, and shows an **app** that explains the score in simple words.
+A lender loses money when borrowers do not pay back their loans. This project studies 32,409 loans. It finds **who defaults more often**, builds a **model** that gives each applicant a risk score, and shows everything in one **Streamlit dashboard** for a bank.
 
 **Tools:** Python, pandas, SciPy, scikit-learn, SHAP, Streamlit, Plotly, Claude API (optional), Kaggle Notebooks
 
-**Live dashboard:** [Open the interactive dashboard](https://nabamit.github.io/Credit_Risk_Modelling/Dashboard/dashboard.html)
+**Dashboard:** [Bank Credit Risk Monitor](app.py), made with Streamlit. [How to open it](#how-to-run) | [What is on each page](Dashboard/dashboard.md)
 
 **Report:** [Read the PDF report](Report/credit_risk_report.pdf)
 
-![Demo of the app: form, risk score, reasons and memo](images/demo.gif)
+![Demo of the dashboard: filters, clicks, PD limit and a loan application](images/demo.gif)
 
 ## Main results
 
@@ -40,7 +40,7 @@ Credit_Risk_Modelling/
 ├── README.md                             Main page (you are here)
 ├── LICENSE                               Licence file of this repo
 ├── credit_risk_model.ipynb               Main notebook: cleaning, EDA, models and model tests
-├── app.py                                Streamlit app
+├── app.py                                Streamlit dashboard: Bank Credit Risk Monitor
 ├── requirements.txt                      Python packages
 ├── Raw_Data/
 │   └── raw_data.md                       Links to the raw data and what it contains
@@ -52,17 +52,16 @@ Credit_Risk_Modelling/
 │   ├── analyze_data.md                   Tests used and what they showed
 │   └── credit_risk_analysis.ipynb        Analysis notebook
 ├── Dashboard/
-│   ├── dashboard.md                      Pages, slicers and how to open it
+│   ├── dashboard.md                      Pages, filters and how to open it
 │   ├── credit_risk_story.ipynb           The story in charts. It makes the dashboard data
-│   ├── dashboard.html                    Interactive dashboard
-│   ├── dashboard_data.js                 Data used by the dashboard
+│   ├── dashboard_data.csv                Data used by the dashboard
 │   └── outputs/                          Every story chart as PNG and HTML
 ├── Report/
 │   └── credit_risk_report.pdf            Full report
 ├── model/                                Saved model and its result tables
-├── helpers/                              Python functions used by the app
+├── helpers/                              Python functions used by the dashboard
 ├── prompts/                              Prompt files with version numbers
-├── tests/                                Tests for numbers, explanations and the model
+├── tests/                                Tests for numbers, explanations, the model and the dashboard
 └── images/                               Pictures used on this page
 ```
 
@@ -135,9 +134,17 @@ The 16% limit has the lowest cost on the training loans. The cost rule is: a mis
 
 ![Importance of each fact in the app model](images/shap_importance.png)
 
-### Step 5. Use the app
+### Step 5. Open the dashboard
 
-**Where:** [app.py](app.py) | **Prompts:** [prompts/](prompts/README.md)
+**Where:** [app.py](app.py) | **Details:** [Dashboard/dashboard.md](Dashboard/dashboard.md)
+
+The dashboard is called **Bank Credit Risk Monitor**. It has seven pages: Portfolio Overview, Customer Profile, Risk Matrix, Lending Decisions, Model Performance, Loan Application and Ask the Data. A click on a bar or a cell filters the other charts. The notebook [credit_risk_story.ipynb](Dashboard/credit_risk_story.ipynb) makes its data.
+
+![First page of the dashboard](images/dashboard.png)
+
+### Step 6. Check a loan application
+
+**Where:** the page Loan Application | **Prompts:** [prompts/](prompts/README.md)
 
 1. Fill in the form.
 2. See the PD and the decision.
@@ -145,17 +152,11 @@ The 16% limit has the lowest cost on the training loans. The cost rule is: a mis
 4. Read the explanation in simple words.
 5. Download the credit memo.
 
-A second page answers questions about all loans.
+The page **Ask the Data** answers questions about all loans.
+
+![Loan application with a high risk](images/loan_application.png)
 
 **The model makes the decision, not the language model.** The language model only writes the text. Before the text is shown, [checks](helpers/checks.py) look for wrong numbers, wrong reasons and forbidden words. If a check fails, the app uses a simple text with fixed sentences. It also does this when there is no API key.
-
-### Step 6. Open the dashboard
-
-**Where:** [Dashboard/dashboard.html](Dashboard/dashboard.html) | **Details:** [Dashboard/dashboard.md](Dashboard/dashboard.md)
-
-The dashboard has five pages: Overview, Borrowers, Risks together, Decisions and Model quality. [Open it here](https://nabamit.github.io/Credit_Risk_Modelling/Dashboard/dashboard.html). The notebook [credit_risk_story.ipynb](Dashboard/credit_risk_story.ipynb) makes its data.
-
-![First page of the dashboard](images/dashboard.png)
 
 ### Step 7. Read the report
 
@@ -211,7 +212,7 @@ The loan size against income is the most important sign, and it is most dangerou
 - **The cost of 5 to 1 is an assumption.** Another cost gives another limit.
 - **The results show links, not causes.**
 - **The language model was not tested live.** No API key was available. The tests use a fake language model, and the demo shows the simple text.
-- The dashboard's Decisions page uses all 32,409 loans, and the model notebook uses 6,482 test loans. So the numbers there are a little different.
+- The dashboard's Lending Decisions page uses all 32,409 loans, and the model notebook uses 6,482 test loans. So the numbers there are a little different.
 
 ## How to run
 
@@ -223,6 +224,8 @@ cd Credit_Risk_Modelling
 pip install -r requirements.txt
 streamlit run app.py
 ```
+
+The dashboard opens in your browser at http://localhost:8501.
 
 Run the tests:
 
