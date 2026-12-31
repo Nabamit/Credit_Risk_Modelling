@@ -4,7 +4,9 @@ This is a Streamlit dashboard for a bank. It shows the risk of all past loans, a
 
 ![First page of the dashboard](../images/dashboard.png)
 
-## How to open it
+**Live version:** [Open the dashboard](https://bank-credit-risk-monitor.streamlit.app)
+
+## How to open it on your computer
 
 You need Python 3.12. Run these lines in the main folder of the project:
 

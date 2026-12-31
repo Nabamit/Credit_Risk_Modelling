@@ -36,6 +36,7 @@ PAGE_STYLE = """
 <style>
 /* ---------- Page ---------- */
 [data-testid="stHeader"] { background: transparent; height: 2.2rem; }
+[data-testid="stToolbarActions"] { display: none; }
 [data-testid="stMainBlockContainer"] { padding: 0.8rem 1.2rem 0.6rem 1.4rem; max-width: 100%; }
 [data-testid="stMain"] [data-testid="stVerticalBlock"] { gap: 0.75rem; }
 [data-testid="stMain"] [data-testid="stHorizontalBlock"] { gap: 0.8rem; }

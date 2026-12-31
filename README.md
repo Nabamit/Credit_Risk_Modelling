@@ -4,7 +4,9 @@ A lender loses money when borrowers do not pay back their loans. This project st
 
 **Tools:** Python, pandas, SciPy, scikit-learn, SHAP, Streamlit, Plotly, Claude API (optional), Kaggle Notebooks
 
-**Dashboard:** [Bank Credit Risk Monitor](app.py), made with Streamlit. [How to open it](#how-to-run) | [What is on each page](Dashboard/dashboard.md)
+**Live dashboard:** [Open the Bank Credit Risk Monitor](https://bank-credit-risk-monitor.streamlit.app) | [What is on each page](Dashboard/dashboard.md)
+
+The dashboard sleeps when nobody uses it. If you see a sleep page, click the button to wake it up and wait about a minute.
 
 **Report:** [Read the PDF report](Report/credit_risk_report.pdf)
 
@@ -138,7 +140,7 @@ The 16% limit has the lowest cost on the training loans. The cost rule is: a mis
 
 **Where:** [app.py](app.py) | **Details:** [Dashboard/dashboard.md](Dashboard/dashboard.md)
 
-The dashboard is called **Bank Credit Risk Monitor**. It has seven pages: Portfolio Overview, Customer Profile, Risk Matrix, Lending Decisions, Model Performance, Loan Application and Ask the Data. A click on a bar or a cell filters the other charts. The notebook [credit_risk_story.ipynb](Dashboard/credit_risk_story.ipynb) makes its data.
+The dashboard is called **Bank Credit Risk Monitor**. [Open it here](https://bank-credit-risk-monitor.streamlit.app). It has seven pages: Portfolio Overview, Customer Profile, Risk Matrix, Lending Decisions, Model Performance, Loan Application and Ask the Data. A click on a bar or a cell filters the other charts. The notebook [credit_risk_story.ipynb](Dashboard/credit_risk_story.ipynb) makes its data.
 
 ![First page of the dashboard](images/dashboard.png)
 
