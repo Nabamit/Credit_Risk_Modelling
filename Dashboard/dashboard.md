@@ -2,7 +2,7 @@
 
 This is a Streamlit dashboard for a bank. It shows the risk of all past loans, and it helps to decide on a new applicant.
 
-![First page of the dashboard](../images/dashboard.png)
+![First page of the dashboard](../images/portfolio_overview.png)
 
 **Live version:** [Open the dashboard](https://bank-credit-risk-monitor.streamlit.app)
 
@@ -27,7 +27,7 @@ The dashboard opens in your browser at http://localhost:8501.
 | [helpers/dashboard_data.py](../helpers/dashboard_data.py) | Filters, totals and tables |
 | [dashboard_data.csv](dashboard_data.csv) | Data for the dashboard. The story notebook makes this file |
 | [credit_risk_story.ipynb](credit_risk_story.ipynb) | The story in charts, with explanations and checks |
-| [outputs/](outputs) | The 11 story charts as PNG pictures and HTML pages |
+| [outputs/](outputs) | The 11 story charts as PNG pictures |
 
 ## Pages
 
