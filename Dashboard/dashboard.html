@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Credit Risk Dashboard | Nabamit Dutta</title>
+<meta name="description" content="Interactive dashboard about 32,409 loans: who defaults, why, and how good the risk model is.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%232370cd'/><path d='M4 12V8M8 12V4M12 12V6' stroke='white' stroke-width='2'/></svg>">
+<style>
+:root {
+  --blue: #2370cd; --orange: #f47230; --ink: #191919; --soft: #5c5c5c;
+  --line: #e2e6ec; --page: #f1f4f8; --card: #ffffff; --pale: #e8f1fc;
+}
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--page); color: var(--ink); font: 13px "Segoe UI", system-ui, sans-serif; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+
+/* Top bar */
+header { display: flex; align-items: center; gap: 20px; padding: 0 16px; background: var(--card); border-bottom: 1px solid var(--line); }
+header h1 { font-size: 16px; margin: 10px 0; white-space: nowrap; }
+header .author { margin-left: auto; color: var(--soft); font-size: 12px; white-space: nowrap; }
+nav { display: flex; align-self: stretch; overflow-x: auto; }
+nav button { border: 0; border-bottom: 3px solid transparent; background: none; padding: 9px 13px 6px; white-space: nowrap; color: var(--soft); }
+nav button:hover { background: var(--page); }
+nav button[aria-selected=true] { color: var(--blue); border-color: var(--blue); font-weight: 600; }
+
+/* Slicers */
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: 216px 1fr; }
+aside { background: var(--card); border-right: 1px solid var(--line); padding: 10px 12px; overflow-y: auto; }
+aside h2 { display: none; }
+.slicer { border: 0; padding: 0; margin: 0 0 7px; min-width: 0; }
+.slicer legend, .slicer label { font-size: 11.5px; font-weight: 600; padding: 0; margin-bottom: 3px; display: block; }
+.slicer select { width: 100%; padding: 4px; border: 1px solid #bfc7d2; border-radius: 4px; background: white; }
+.chips { display: flex; flex-wrap: wrap; gap: 3px; }
+.chips button { border: 1px solid #cdd4de; background: white; border-radius: 4px; padding: 1px 6px; font-size: 11.5px; line-height: 17px; }
+.chips button:hover { border-color: var(--blue); }
+.chips button[aria-pressed=true] { background: var(--blue); border-color: var(--blue); color: white; }
+#clear { width: 100%; padding: 6px; border: 1px solid var(--blue); border-radius: 4px; color: var(--blue); background: white; font-weight: 600; margin-bottom: 9px; }
+#clear:disabled { color: #767676; border-color: #cdd4de; cursor: default; }
+#clear:not(:disabled):hover { background: var(--pale); }
+.tip { color: var(--soft); font-size: 11.5px; margin: 6px 0 0; }
+
+/* Page */
+#content { padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; overflow-y: auto; }
+#cards { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; }
+.card .name { color: var(--soft); font-size: 12px; }
+.card .value { font-size: 21px; font-weight: 600; line-height: 1.25; white-space: nowrap; }
+.card .extra { color: var(--soft); font-size: 11px; }
+#message { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+#message:empty { display: none; }
+#message input { width: 220px; accent-color: var(--blue); }
+#charts { flex: 1; min-height: 430px; display: grid; gap: 10px; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.chart { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px 4px; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.chart .top { display: flex; gap: 8px; align-items: baseline; }
+.chart h3 { font-size: 13px; margin: 0; }
+.chart .note { color: var(--soft); font-size: 11.5px; }
+.chart .top button { margin-left: auto; border: 0; background: none; color: var(--blue); font-size: 11.5px; padding: 2px 4px; white-space: nowrap; }
+.plot { flex: 1; min-height: 0; position: relative; overflow: auto; }
+.plot svg { display: block; position: absolute; inset: 0; }
+.plot table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+.plot th, .plot td { border-bottom: 1px solid var(--line); padding: 3px 8px; text-align: right; }
+.plot th:first-child, .plot td:first-child { text-align: left; }
+.empty { padding: 30px; text-align: center; color: var(--soft); }
+svg text { font: 11.5px "Segoe UI", system-ui, sans-serif; fill: var(--ink); }
+svg text.axis { fill: var(--soft); font-size: 11px; }
+svg .mark { cursor: pointer; }
+svg .mark:hover .shape, svg .mark:focus .shape { stroke: var(--ink); stroke-width: 1.5; }
+svg .mark:focus { outline: none; }
+svg .faded { opacity: .3; }
+
+#tooltip { position: fixed; pointer-events: none; background: white; border: 1px solid #bfc7d2; border-radius: 5px; box-shadow: 0 3px 12px #0003; padding: 7px 10px; font-size: 12px; z-index: 10; visibility: hidden; max-width: 260px; }
+#tooltip b { display: block; margin-bottom: 2px; }
+#tooltip div { display: flex; justify-content: space-between; gap: 16px; }
+#tooltip div span:first-child { color: var(--soft); }
+
+@media (max-width: 1250px) { header .author { display: none; } .card .value { font-size: 18px; } }
+@media (max-width: 800px) {
+  body { height: auto; }
+  header { display: block; padding: 0; position: sticky; top: 0; z-index: 5; }
+  header h1 { padding: 0 12px; margin: 8px 0 2px; }
+  main { display: block; }
+  aside { border-right: 0; border-bottom: 1px solid var(--line); }
+  aside h2 { display: block; font-size: 13px; margin: 0; }
+  aside h2 button { width: 100%; text-align: left; border: 0; background: none; padding: 5px 0; font-weight: 600; color: var(--blue); }
+  aside:not(.open) #slicers { display: none; }
+  #slicers { padding-top: 8px; }
+  .chips { gap: 6px; }
+  .chips button { padding: 5px 10px; }
+  #cards { grid-template-columns: 1fr 1fr; }
+  #charts { display: block; }
+  .chart { height: 330px; margin-bottom: 10px; }
+  .chart.list { height: auto; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Credit Risk Dashboard</h1>
+  <nav id="tabs" role="tablist" aria-label="Pages"></nav>
+  <span class="author">Nabamit Dutta · simulated data</span>
+</header>
+<main>
+  <aside id="side">
+    <h2><button id="openSlicers" aria-expanded="false">Filters ▾</button></h2>
+    <div id="slicers">
+      <button id="clear">Clear all filters</button>
+      <div class="slicer"><label for="measure">Measure in the charts</label><select id="measure"></select></div>
+      <div id="chipGroups"></div>
+      <p class="tip">Click a bar or a cell to filter the other charts. Click it again to remove the filter.</p>
+    </div>
+  </aside>
+  <section id="content" aria-live="polite">
+    <div id="cards"></div>
+    <div id="message"></div>
+    <div id="charts"></div>
+  </section>
+</main>
+<div id="tooltip" role="status"></div>
+
+<script src="dashboard_data.js"></script>
+<script>
+"use strict";
+
+/* ---------- 1. Data ---------- */
+const loanCount = DATA.amount.length;
+const dimensions = DATA.dimensions;
+const dimensionNames = Object.keys(dimensions);
+
+// Turn each text of digits into a list of small numbers
+const codes = {};
+for (const name of dimensionNames) {
+  codes[name] = Uint8Array.from(dimensions[name].codes, Number);
+}
+const isDefault = Uint8Array.from(DATA.isDefault, Number);
+const amount = DATA.amount;
+const pdPercent = DATA.pd.map(value => value / 100);   // 1234 -> 12.34 %
+
+const COST_DEFAULT = DATA.modelInfo.cost_missed_default;
+const COST_GOOD = DATA.modelInfo.cost_stopped_good_loan;
+
+const MEASURES = {
+  rate: { title: "Default rate", format: formatPercent },
+  loans: { title: "Number of loans", format: formatNumber },
+  money: { title: "Money lent", format: formatNumber },
+  lost: { title: "Money in default", format: formatNumber },
+  pd: { title: "Average PD (model)", format: formatPercent },
+};
+
+/* ---------- 2. State: everything the user can choose ---------- */
+const state = { page: "overview", measure: "rate", filters: {}, limit: 16, tables: {} };
+clearFilters();
+
+function clearFilters() {
+  for (const name of dimensionNames) state.filters[name] = new Set();
+}
+
+function toggleFilter(name, code) {
+  const chosen = state.filters[name];
+  if (chosen.has(code)) chosen.delete(code); else chosen.add(code);
+}
+
+function hasFilters() {
+  return dimensionNames.some(name => state.filters[name].size > 0);
+}
+
+/* ---------- 3. Calculations ---------- */
+// List of loans that match the filters. Dimensions in "skip" are not filtered.
+function getRows(skip = []) {
+  const active = dimensionNames.filter(name => state.filters[name].size > 0 && !skip.includes(name));
+  const rows = [];
+  for (let i = 0; i < loanCount; i++) {
+    if (active.every(name => state.filters[name].has(codes[name][i]))) rows.push(i);
+  }
+  return rows;
+}
+
+function newTotals() { return { loans: 0, defaults: 0, money: 0, lost: 0, pdSum: 0 }; }
+
+function addLoan(totals, i) {
+  totals.loans += 1;
+  totals.money += amount[i];
+  totals.pdSum += pdPercent[i];
+  if (isDefault[i]) { totals.defaults += 1; totals.lost += amount[i]; }
+}
+
+function getTotals(rows) {
+  const totals = newTotals();
+  for (const i of rows) addLoan(totals, i);
+  return totals;
+}
+
+function getMeasure(totals, measure = state.measure) {
+  if (totals.loans === 0) return null;
+  if (measure === "rate") return totals.defaults / totals.loans * 100;
+  if (measure === "pd") return totals.pdSum / totals.loans;
+  return totals[measure];
+}
+
+function isRate() { return state.measure === "rate" || state.measure === "pd"; }
+
+// Mistakes for every PD limit from 1% to 90%
+function getLimitTable(rows) {
+  const table = [];
+  for (let limit = 1; limit <= 90; limit++) table.push({ limit, approved: 0, missed: 0, stopped: 0 });
+  for (const i of rows) {
+    for (const row of table) {
+      if (pdPercent[i] < row.limit) { row.approved += 1; row.missed += isDefault[i]; }
+      else if (!isDefault[i]) row.stopped += 1;
+    }
+  }
+  for (const row of table) row.cost = row.missed * COST_DEFAULT + row.stopped * COST_GOOD;
+  return table;
+}
+
+/* ---------- 4. Small helpers ---------- */
+function formatNumber(value) { return Math.round(value).toLocaleString("en-US"); }
+function formatPercent(value) { return value.toFixed(2) + "%"; }
+function formatShort(value) {
+  if (isRate()) return value.toFixed(1) + "%";
+  if (value >= 1e6) return (value / 1e6).toFixed(1) + "M";
+  if (value >= 1e4) return (value / 1e3).toFixed(0) + "K";
+  return formatNumber(value);
+}
+
+function svg(tag, attributes, parent, text) {
+  const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const key in attributes) element.setAttribute(key, attributes[key]);
+  if (text !== undefined) element.textContent = text;
+  if (parent) parent.appendChild(element);
+  return element;
+}
+
+function html(tag, className, parent, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  if (parent) parent.appendChild(element);
+  return element;
+}
+
+// Round numbers for the axis, for example 0, 20, 40, 60
+function getTicks(highest, count = 4) {
+  const rough = (highest || 1) / count;
+  const power = Math.pow(10, Math.floor(Math.log10(rough)));
+  let step = 10 * power;
+  for (const size of [5, 2, 1]) if (size * power >= rough) step = size * power;
+  const ticks = [];
+  for (let value = 0; value < highest + step * 0.999; value += step) ticks.push(value);
+  return ticks;
+}
+
+const tooltip = document.getElementById("tooltip");
+function showTooltip(event, title, lines) {
+  tooltip.replaceChildren(html("b", "", null, title));
+  for (const [name, value] of lines) {
+    const line = html("div", "", tooltip);
+    html("span", "", line, name);
+    html("span", "", line, value);
+  }
+  let x = event.clientX, y = event.clientY;
+  if (event.type === "focus") {
+    const box = event.target.getBoundingClientRect();
+    x = box.x + box.width / 2; y = box.y;
+  }
+  const width = tooltip.offsetWidth, height = tooltip.offsetHeight;
+  tooltip.style.left = Math.max(4, Math.min(x + 14, innerWidth - width - 6)) + "px";
+  tooltip.style.top = Math.max(4, y + 14 + height > innerHeight ? y - height - 10 : y + 14) + "px";
+  tooltip.style.visibility = "visible";
+}
+function hideTooltip() { tooltip.style.visibility = "hidden"; }
+
+function getLines(totals) {
+  return [
+    ["Default rate", totals.loans ? formatPercent(getMeasure(totals, "rate")) : "–"],
+    ["Average PD", totals.loans ? formatPercent(getMeasure(totals, "pd")) : "–"],
+    ["Loans", formatNumber(totals.loans)],
+    ["Defaults", formatNumber(totals.defaults)],
+    ["Money lent", formatNumber(totals.money)],
+    ["Money in default", formatNumber(totals.lost)],
+  ];
+}
+
+// A mark is a bar or a cell. It has a tooltip, and it can have a click.
+function makeMark(parent, title, lines, onClick, key) {
+  const group = svg("g", { class: "mark", tabindex: 0, role: onClick ? "button" : "img" }, parent);
+  group.setAttribute("aria-label", title + ". " + lines.map(line => line.join(" ")).join(", "));
+  if (key) group.dataset.key = key;
+  if (!onClick) group.style.cursor = "default";
+  group.addEventListener("mousemove", event => showTooltip(event, title, lines));
+  group.addEventListener("focus", event => { if (group.matches(":focus-visible")) showTooltip(event, title, lines); });
+  group.addEventListener("mouseleave", hideTooltip);
+  group.addEventListener("blur", hideTooltip);
+  if (onClick) {
+    group.addEventListener("click", onClick);
+    group.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onClick(); }
+    });
+  }
+  return group;
+}
+
+// Bar with two round corners at its end
+function columnPath(x, y, width, height) {
+  const r = Math.min(4, height, width / 2);
+  return `M${x},${y + height}V${y + r}Q${x},${y} ${x + r},${y}H${x + width - r}Q${x + width},${y} ${x + width},${y + r}V${y + height}Z`;
+}
+function rowPath(x, y, width, height) {
+  const r = Math.min(4, width, height / 2);
+  return `M${x},${y}H${x + width - r}Q${x + width},${y} ${x + width},${y + r}V${y + height - r}Q${x + width},${y + height} ${x + width - r},${y + height}H${x}Z`;
+}
+
+/* ---------- 5. Charts ---------- */
+// Every draw function gets the empty box, its size, and gives back a table: [head, row, row, ...]
+
+function getGroups(name) {
+  const groups = dimensions[name].values.map(() => newTotals());
+  for (const i of getRows([name])) addLoan(groups[codes[name][i]], i);
+  return groups;
+}
+
+function getClassOf(name, code) {
+  const chosen = state.filters[name];
+  return chosen.size > 0 && !chosen.has(code) ? "shape faded" : "shape";
+}
+
+function drawBars(box, width, height, name, horizontal) {
+  const groups = getGroups(name);
+  const labels = dimensions[name].values;
+  const values = groups.map(group => getMeasure(group));
+  const format = MEASURES[state.measure].format;
+  const table = [[dimensions[name].title, MEASURES[state.measure].title, "Loans"]];
+  groups.forEach((group, k) => table.push([labels[k], values[k] === null ? "–" : format(values[k]), formatNumber(group.loans)]));
+  if (!box) return table;
+
+  const picture = svg("svg", { width, height }, box);
+  const ticks = getTicks(Math.max(...values.map(value => value || 0)));
+  const highest = ticks[ticks.length - 1];
+  const left = horizontal ? 118 : 42, right = horizontal ? 52 : 6, top = horizontal ? 4 : 18, bottom = 20;
+  const plotWidth = width - left - right, plotHeight = height - top - bottom;
+  const step = (horizontal ? plotHeight : plotWidth) / labels.length;
+  const thickness = Math.min(24, step * 0.7);
+  const average = isRate() ? getMeasure(getTotals(getRows())) : null;
+
+  for (const tick of ticks) {
+    const position = tick / highest;
+    const label = isRate() ? tick + "%" : formatShort(tick);
+    if (horizontal) {
+      const x = left + position * plotWidth;
+      svg("line", { x1: x, x2: x, y1: top, y2: top + plotHeight, stroke: "#e7e7e7" }, picture);
+      svg("text", { x, y: height - 5, "text-anchor": "middle", class: "axis" }, picture, label);
+    } else {
+      const y = top + plotHeight - position * plotHeight;
+      svg("line", { x1: left, x2: width - right, y1: y, y2: y, stroke: "#e7e7e7" }, picture);
+      svg("text", { x: left - 5, y: y + 4, "text-anchor": "end", class: "axis" }, picture, label);
+    }
+  }
+  if (average !== null) {
+    const position = average / highest;
+    const line = horizontal
+      ? { x1: left + position * plotWidth, x2: left + position * plotWidth, y1: top, y2: top + plotHeight }
+      : { x1: left, x2: width - right, y1: top + plotHeight * (1 - position), y2: top + plotHeight * (1 - position) };
+    svg("line", { ...line, stroke: "#666", "stroke-width": 1.5, "stroke-dasharray": "5 4" }, picture);
+  }
+  labels.forEach((label, k) => {
+    const mark = makeMark(picture, label, getLines(groups[k]), () => { toggleFilter(name, k); render(); }, name + k);
+    const size = (values[k] || 0) / highest;
+    const middle = (horizontal ? top : left) + step * (k + 0.5);
+    const valueText = values[k] === null ? "no loans" : formatShort(values[k]);
+    const halo = { "paint-order": "stroke", stroke: "white", "stroke-width": 6 };
+    if (horizontal) {
+      const length = size * plotWidth;
+      svg("rect", { x: 0, y: middle - step / 2, width, height: step, fill: "transparent" }, mark);
+      svg("path", { d: rowPath(left, middle - thickness / 2, length, thickness), fill: "var(--blue)", class: getClassOf(name, k) }, mark);
+      svg("text", { x: left - 7, y: middle + 4, "text-anchor": "end" }, mark, label);
+      svg("text", { x: left + length + 5, y: middle + 4, ...halo }, mark, valueText);
+    } else {
+      const length = size * plotHeight;
+      svg("rect", { x: middle - step / 2, y: 0, width: step, height, fill: "transparent" }, mark);
+      svg("path", { d: columnPath(middle - thickness / 2, top + plotHeight - length, thickness, length), fill: "var(--blue)", class: getClassOf(name, k) }, mark);
+      const shortLabel = step < 62 ? label.replace(/ \(.*\)/, "").replace("Above ", ">").replace("Up to ", "≤").replace("41 and above", "41+") : label;
+      svg("text", { x: middle, y: height - 5, "text-anchor": "middle" }, mark, shortLabel);
+      svg("text", { x: middle, y: top + plotHeight - length - 5, "text-anchor": "middle", ...halo }, mark, valueText);
+    }
+  });
+  return table;
+}
+
+// Light blue to dark blue
+function getHeatColour(share) {
+  const stops = [[238, 245, 253], [106, 171, 241], [35, 112, 205], [14, 61, 126]];
+  const place = Math.min(Math.max(share, 0), 1) * 3;
+  const k = Math.min(Math.floor(place), 2);
+  const mixed = stops[k].map((from, c) => Math.round(from + (stops[k + 1][c] - from) * (place - k)));
+  return `rgb(${mixed.join(",")})`;
+}
+
+function drawHeatMap(box, width, height, rowName, columnName) {
+  const rowLabels = dimensions[rowName].values, columnLabels = dimensions[columnName].values;
+  const cells = rowLabels.map(() => columnLabels.map(() => newTotals()));
+  for (const i of getRows([rowName, columnName])) addLoan(cells[codes[rowName][i]][codes[columnName][i]], i);
+  const format = MEASURES[state.measure].format;
+  const table = [[MEASURES[state.measure].title, ...columnLabels]];
+  cells.forEach((row, r) => table.push([rowLabels[r], ...row.map(cell => cell.loans ? format(getMeasure(cell)) : "–")]));
+  if (!box) return table;
+
+  const picture = svg("svg", { width, height }, box);
+  const left = width < 420 ? 84 : 118, top = 4, bottom = 20;
+  const cellWidth = (width - left) / columnLabels.length, cellHeight = (height - top - bottom) / rowLabels.length;
+  const highest = isRate() ? 100 : Math.max(1, ...cells.flat().map(cell => getMeasure(cell) || 0));
+
+  rowLabels.forEach((label, r) => {
+    const text = left < 100 ? label.replace(" consolidation", "").replace(" improvement", "") : label;
+    svg("text", { x: left - 7, y: top + cellHeight * (r + 0.5) + 4, "text-anchor": "end" }, picture, text);
+  });
+  columnLabels.forEach((label, c) => {
+    const text = cellWidth < 58 ? label.replace(/ \(.*\)/, "").replace("Above ", ">").replace("Up to ", "≤") : label;
+    svg("text", { x: left + cellWidth * (c + 0.5), y: height - 5, "text-anchor": "middle" }, picture, text);
+  });
+  cells.forEach((row, r) => row.forEach((cell, c) => {
+    const value = getMeasure(cell);
+    const share = value === null ? 0 : value / highest;
+    const click = () => {
+      const both = state.filters[rowName].has(r) && state.filters[columnName].has(c);
+      state.filters[rowName].clear();
+      state.filters[columnName].clear();
+      if (!both) { state.filters[rowName].add(r); state.filters[columnName].add(c); }
+      render();
+    };
+    const mark = makeMark(picture, rowLabels[r] + " · " + columnLabels[c], getLines(cell), click, rowName + r + columnName + c);
+    const faded = getClassOf(rowName, r).includes("faded") || getClassOf(columnName, c).includes("faded");
+    const x = left + cellWidth * c, y = top + cellHeight * r;
+    if (faded) mark.classList.add("faded");
+    svg("rect", { x: x + 1, y: y + 1, width: cellWidth - 2, height: cellHeight - 2, rx: 2, fill: value === null ? "#f3f3f3" : getHeatColour(share), class: "shape" }, mark);
+    const text = value === null ? "–" : cellWidth < 46 && isRate() ? Math.round(value) + "%" : formatShort(value);
+    svg("text", { x: x + cellWidth / 2, y: y + cellHeight / 2 + 4, "text-anchor": "middle", style: `fill:${share > 0.55 ? "white" : "#191919"}` }, mark, text);
+  }));
+  return table;
+}
+
+// Loans in groups of 10 PD points. Paid and default are stacked.
+function drawPdGroups(box, width, height) {
+  const groups = [];
+  for (let k = 0; k < 10; k++) groups.push({ paid: 0, bad: 0 });
+  for (const i of getRows()) {
+    const group = groups[Math.min(9, Math.floor(pdPercent[i] / 10))];
+    if (isDefault[i]) group.bad += 1; else group.paid += 1;
+  }
+  const names = groups.map((_, k) => `${k * 10}-${k * 10 + 10}%`);
+  const table = [["PD from the model", "Paid", "Default", "Default rate"]];
+  const rates = groups.map(group => group.paid + group.bad ? formatPercent(group.bad / (group.paid + group.bad) * 100) : "–");
+  groups.forEach((group, k) => table.push([names[k], formatNumber(group.paid), formatNumber(group.bad), rates[k]]));
+  if (!box) return table;
+
+  const picture = svg("svg", { width, height }, box);
+  const left = 46, top = 22, bottom = 20, plotHeight = height - top - bottom;
+  const ticks = getTicks(Math.max(...groups.map(group => group.paid + group.bad)));
+  const highest = ticks[ticks.length - 1];
+  const step = (width - left - 6) / 10, thickness = Math.min(24, step * 0.7);
+  for (const tick of ticks) {
+    const y = top + plotHeight * (1 - tick / highest);
+    svg("line", { x1: left, x2: width - 6, y1: y, y2: y, stroke: "#e7e7e7" }, picture);
+    svg("text", { x: left - 5, y: y + 4, "text-anchor": "end", class: "axis" }, picture, formatNumber(tick));
+  }
+  svg("rect", { x: width - 130, y: 3, width: 10, height: 10, rx: 2, fill: "var(--blue)" }, picture);
+  svg("text", { x: width - 116, y: 12 }, picture, "Paid");
+  svg("rect", { x: width - 74, y: 3, width: 10, height: 10, rx: 2, fill: "var(--orange)" }, picture);
+  svg("text", { x: width - 60, y: 12 }, picture, "Default");
+  groups.forEach((group, k) => {
+    const x = left + step * (k + 0.5);
+    const lines = [["Paid", formatNumber(group.paid)], ["Default", formatNumber(group.bad)], ["Default rate", rates[k]]];
+    const mark = makeMark(picture, "PD " + names[k], lines, null);
+    svg("rect", { x: x - step / 2, y: 0, width: step, height, fill: "transparent" }, mark);
+    const badHeight = group.bad / highest * plotHeight, paidHeight = group.paid / highest * plotHeight;
+    const gap = badHeight > 3 && paidHeight > 3 ? 2 : 0;
+    if (group.bad) svg("rect", { x: x - thickness / 2, y: top + plotHeight - badHeight, width: thickness, height: badHeight, fill: "var(--orange)", class: "shape" }, mark);
+    if (group.paid) svg("path", { d: columnPath(x - thickness / 2, top + plotHeight - badHeight - paidHeight, thickness, Math.max(paidHeight - gap, 0.5)), fill: "var(--blue)", class: "shape" }, mark);
+    svg("text", { x, y: height - 5, "text-anchor": "middle" }, picture, step < 45 ? k * 10 + "+" : names[k]);
+  });
+  return table;
+}
+
+// Line chart. points: [{x, y, title, lines}]
+function drawLine(box, width, height, points, options) {
+  const picture = svg("svg", { width, height }, box);
+  const left = 52, right = 16, top = 10, bottom = 34;
+  const plotWidth = width - left - right, plotHeight = height - top - bottom;
+  const ticks = getTicks(options.highestY || Math.max(...points.map(point => point.y)));
+  const highestY = ticks[ticks.length - 1];
+  const getX = value => left + value / options.highestX * plotWidth;
+  const getY = value => top + plotHeight * (1 - value / highestY);
+  for (const tick of ticks) {
+    svg("line", { x1: left, x2: width - right, y1: getY(tick), y2: getY(tick), stroke: "#e7e7e7" }, picture);
+    svg("text", { x: left - 5, y: getY(tick) + 4, "text-anchor": "end", class: "axis" }, picture, formatNumber(tick) + (options.unitY || ""));
+  }
+  for (let tick = 0; tick <= options.highestX; tick += 20) {
+    svg("text", { x: getX(tick), y: height - 19, "text-anchor": "middle", class: "axis" }, picture, tick + "%");
+  }
+  svg("text", { x: left + plotWidth / 2, y: height - 4, "text-anchor": "middle", class: "axis" }, picture, options.titleX);
+  if (options.diagonal) {
+    svg("line", { x1: getX(0), y1: getY(0), x2: getX(100), y2: getY(100), stroke: "#666", "stroke-width": 1.5, "stroke-dasharray": "5 4" }, picture);
+  }
+  const path = points.map((point, k) => (k ? "L" : "M") + getX(point.x) + "," + getY(point.y)).join("");
+  svg("path", { d: path, fill: "none", stroke: "var(--blue)", "stroke-width": 2 }, picture);
+  if (options.dots) {
+    for (const point of points) svg("circle", { cx: getX(point.x), cy: getY(point.y), r: 4.5, fill: "var(--blue)", stroke: "white", "stroke-width": 2 }, picture);
+  }
+  if (options.chosen !== undefined) {
+    const point = points.find(item => item.x === options.chosen);
+    svg("line", { x1: getX(point.x), x2: getX(point.x), y1: top, y2: top + plotHeight, stroke: "#666", "stroke-dasharray": "5 4" }, picture);
+    svg("circle", { cx: getX(point.x), cy: getY(point.y), r: 6, fill: "var(--orange)", stroke: "white", "stroke-width": 2 }, picture);
+    const atRight = point.x > options.highestX * 0.6;
+    svg("text", { x: getX(point.x) + (atRight ? -10 : 10), y: top + 10, "text-anchor": atRight ? "end" : "start" }, picture, `Limit ${point.x}%: cost ${formatNumber(point.y)}`);
+  }
+  // Move the mouse anywhere: the nearest point shows its exact numbers
+  const cross = svg("circle", { r: 5, fill: "white", stroke: "var(--blue)", "stroke-width": 2, visibility: "hidden" }, picture);
+  const area = svg("rect", { x: left, y: 0, width: plotWidth + right, height: height - bottom, fill: "transparent" }, picture);
+  const findNearest = event => {
+    const x = (event.clientX - picture.getBoundingClientRect().left - left) / plotWidth * options.highestX;
+    return points.reduce((best, point) => Math.abs(point.x - x) < Math.abs(best.x - x) ? point : best);
+  };
+  area.addEventListener("mousemove", event => {
+    const point = findNearest(event);
+    cross.setAttribute("cx", getX(point.x)); cross.setAttribute("cy", getY(point.y)); cross.setAttribute("visibility", "visible");
+    showTooltip(event, point.title, point.lines);
+  });
+  area.addEventListener("mouseleave", () => { cross.setAttribute("visibility", "hidden"); hideTooltip(); });
+  if (options.onClick) {
+    area.style.cursor = "pointer";
+    area.addEventListener("click", event => options.onClick(findNearest(event)));
+  }
+}
+
+function drawCost(box, width, height) {
+  const rows = getLimitTable(getRows());
+  const table = [["PD limit", "Cost", "Missed defaults", "Good loans stopped"]];
+  for (const row of rows) table.push([row.limit + "%", formatNumber(row.cost), formatNumber(row.missed), formatNumber(row.stopped)]);
+  if (!box) return table;
+  const points = rows.map(row => ({
+    x: row.limit, y: row.cost, title: "PD limit " + row.limit + "%",
+    lines: [["Cost of mistakes", formatNumber(row.cost)], ["Missed defaults", formatNumber(row.missed)], ["Good loans stopped", formatNumber(row.stopped)]],
+  }));
+  drawLine(box, width, height, points, { highestX: 90, titleX: "PD limit (click to choose)", chosen: state.limit, onClick: point => { state.limit = point.x; render(); } });
+  return table;
+}
+
+// Simple bars for fixed test results
+function drawFixedBars(box, width, height, items, options) {
+  const table = [options.head];
+  for (const item of items) table.push([item.name, item.text, ...(item.more || [])]);
+  if (!box) return table;
+  const picture = svg("svg", { width, height }, box);
+  const left = options.left, right = 56, step = height / items.length, thickness = Math.min(24, step * 0.65);
+  items.forEach((item, k) => {
+    const middle = step * (k + 0.5), length = item.value / options.highest * (width - left - right);
+    const mark = makeMark(picture, item.name, item.lines, null);
+    svg("rect", { x: 0, y: middle - step / 2, width, height: step, fill: "transparent" }, mark);
+    svg("path", { d: rowPath(left, middle - thickness / 2, length, thickness), fill: item.grey ? "#b5b5b5" : "var(--blue)", class: "shape" }, mark);
+    svg("text", { x: left - 7, y: middle + 4, "text-anchor": "end" }, mark, item.name);
+    svg("text", { x: left + length + 5, y: middle + 4 }, mark, item.text);
+  });
+  return table;
+}
+
+function drawModels(box, width, height) {
+  const items = DATA.modelScores.map((row, k) => ({
+    name: row.model.replace("Logistic regression", "Logistic").replace("Gradient boosting", "Boosting"),
+    value: row.test_auc, text: row.test_auc.toFixed(4), grey: k !== 4, more: [row.test_pr_auc.toFixed(4), row.test_ks.toFixed(4)],
+    lines: [["ROC-AUC", row.test_auc.toFixed(4)], ["PR-AUC", row.test_pr_auc.toFixed(4)], ["KS", row.test_ks.toFixed(4)], ["Brier score", row.test_brier.toFixed(4)], ["5-fold ROC-AUC", row.cv_auc.toFixed(4)]],
+  }));
+  return drawFixedBars(box, width, height, items, { left: 150, highest: 1, head: ["Model", "ROC-AUC", "PR-AUC", "KS"] });
+}
+
+function drawFairness(box, width, height) {
+  const items = DATA.fairness.map(row => ({
+    name: row.age_group, value: row.approved_if_paid, text: row.approved_if_paid.toFixed(1) + "%", more: [formatPercent(row.approval_rate), formatNumber(row.loans)],
+    lines: [["Approved, if paid back", formatPercent(row.approved_if_paid)], ["Approved, all people", formatPercent(row.approval_rate)], ["Real default rate", formatPercent(row.real_default_rate)], ["Test loans", formatNumber(row.loans)]],
+  }));
+  return drawFixedBars(box, width, height, items, { left: 90, highest: 100, head: ["Age group", "Approved, if paid back", "Approved, all", "Test loans"] });
+}
+
+function drawCalibration(box, width, height) {
+  const table = [["Group", "PD from the model", "Real default rate", "Loans"]];
+  const points = DATA.calibration.map(row => {
+    const pd = row.predicted_pd * 100, real = row.real_default_rate * 100;
+    table.push([row.group, formatPercent(pd), formatPercent(real), formatNumber(row.loans)]);
+    return { x: pd, y: real, title: "Group " + row.group + " of 10", lines: [["PD from the model", formatPercent(pd)], ["Real default rate", formatPercent(real)], ["Test loans", formatNumber(row.loans)]] };
+  });
+  if (box) drawLine(box, width, height, points, { highestX: 100, highestY: 100, unitY: "%", titleX: "PD from the model", diagonal: true, dots: true });
+  return table;
+}
+
+function getChecksTable() {
+  const table = [["Check", "Result", "Needed", ""]];
+  for (const row of DATA.modelChecks) table.push([row.test, String(row.result), row.limit, String(row.passed).toLowerCase() === "true" ? "✓ Pass" : "✗ Fail"]);
+  return table;
+}
+
+/* ---------- 6. Pages ---------- */
+function bars(name, horizontal = false) {
+  return { title: () => `${MEASURES[state.measure].title} by ${dimensions[name].title.toLowerCase()}`, note: () => isRate() ? "dashed line = average" : "", draw: (box, w, h) => drawBars(box, w, h, name, horizontal) };
+}
+function heat(rowName, columnName) {
+  return { title: () => `${MEASURES[state.measure].title}: ${dimensions[rowName].title.toLowerCase()} and ${dimensions[columnName].title.toLowerCase()}`, note: () => "darker = higher", draw: (box, w, h) => drawHeatMap(box, w, h, rowName, columnName) };
+}
+function fixed(title, note, draw, onlyTable = false) {
+  return { title: () => title, note: () => note, draw, onlyTable };
+}
+
+const PAGES = {
+  overview: { title: "Overview", charts: [bars("ratio"), bars("home"), bars("reason", true), bars("grade")] },
+  borrowers: { title: "Borrowers", charts: [bars("income"), bars("age"), bars("past"), heat("home", "income")] },
+  risks: { title: "Risks together", charts: [heat("home", "ratio"), heat("past", "grade"), heat("reason", "grade"), heat("income", "ratio")] },
+  decisions: {
+    title: "Decisions",
+    charts: [
+      fixed("Cost of mistakes for each PD limit", "missed default = 5, stopped good loan = 1", drawCost),
+      bars("decision"),
+      fixed("Loans by PD from the model", "", drawPdGroups),
+      heat("decision", "ratio"),
+    ],
+  },
+  quality: {
+    title: "Model quality",
+    charts: [
+      fixed("ROC-AUC of the five models", "1 = perfect, 0.5 = guessing", drawModels),
+      fixed("Is the PD honest?", "dashed line = perfect", drawCalibration),
+      fixed("Good payers who are approved, by age", "", drawFairness),
+      fixed("The seven checks", "", getChecksTable, true),
+    ],
+  },
+};
+
+function getCards() {
+  const info = DATA.modelInfo;
+  if (state.page === "quality") {
+    const app = DATA.modelScores[4];
+    return [
+      ["ROC-AUC", app.test_auc.toFixed(3), "app model, 6,482 test loans"],
+      ["Without easy loans", info.test_auc_without_easy_loans.toFixed(3), "ROC-AUC, no renters above 30%"],
+      ["PR-AUC", app.test_pr_auc.toFixed(3), "guessing gives 0.219"],
+      ["KS", app.test_ks.toFixed(3), "gap between good and bad"],
+      ["Cost saved", info.saving_percent + "%", "against approving everybody"],
+      ["Fairness gap", info.fairness_gap_points.toFixed(2) + " pts", "oldest against youngest group"],
+    ];
+  }
+  const totals = getTotals(getRows());
+  const share = (part, whole) => whole ? formatPercent(part / whole * 100) : "–";
+  if (state.page === "decisions") {
+    const row = getLimitTable(getRows())[state.limit - 1];
+    const approveAll = totals.defaults * COST_DEFAULT;
+    return [
+      ["Loans", formatNumber(totals.loans), share(totals.loans, loanCount) + " of all loans"],
+      ["Below the limit", formatNumber(row.approved), share(row.approved, totals.loans) + " of these loans"],
+      ["Defaults stopped", formatNumber(totals.defaults - row.missed), share(totals.defaults - row.missed, totals.defaults) + " of defaults"],
+      ["Good loans stopped", formatNumber(row.stopped), share(row.stopped, totals.loans - totals.defaults) + " of good loans"],
+      ["Cost of mistakes", formatNumber(row.cost), "at a limit of " + state.limit + "%"],
+      ["Cost saved", share(approveAll - row.cost, approveAll), "against approving everybody"],
+    ];
+  }
+  return [
+    ["Loans", formatNumber(totals.loans), share(totals.loans, loanCount) + " of all loans"],
+    ["Defaults", formatNumber(totals.defaults), "loans not paid back"],
+    ["Default rate", share(totals.defaults, totals.loans), "all loans: 21.87%"],
+    ["Money lent", formatNumber(totals.money), "average loan " + (totals.loans ? formatNumber(totals.money / totals.loans) : "–")],
+    ["Money in default", formatNumber(totals.lost), share(totals.lost, totals.money) + " of the money"],
+    ["Average PD", totals.loans ? formatPercent(getMeasure(totals, "pd")) : "–", "from the model"],
+  ];
+}
+
+/* ---------- 7. Show everything ---------- */
+function drawTable(box, table) {
+  const element = html("table", "", box);
+  table.forEach((row, r) => {
+    const line = html("tr", "", element);
+    for (const value of row) html(r === 0 ? "th" : "td", "", line, value);
+  });
+}
+
+function drawCharts() {
+  hideTooltip();
+  const area = document.getElementById("charts");
+  const empty = state.page !== "quality" && getRows().length === 0;
+  PAGES[state.page].charts.forEach((chart, k) => {
+    const key = state.page + k;
+    const card = area.children[k];
+    card.querySelector("h3").textContent = chart.title();
+    card.querySelector(".note").textContent = chart.note();
+    const button = card.querySelector("button");
+    button.hidden = Boolean(chart.onlyTable);
+    button.textContent = state.tables[key] ? "Show chart" : "Show table";
+    const box = card.querySelector(".plot");
+    box.replaceChildren();
+    if (chart.onlyTable || state.tables[key]) drawTable(box, chart.draw(null));
+    else if (empty) html("div", "empty", box, "No loans match these filters. Remove a filter to see data.");
+    else chart.draw(box, box.clientWidth, box.clientHeight);
+  });
+}
+
+function render() {
+  // Remember the bar that has the keyboard focus, because the charts are drawn again
+  const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
+
+  for (const button of document.querySelectorAll("#tabs button")) {
+    button.setAttribute("aria-selected", button.dataset.page === state.page);
+  }
+  for (const button of document.querySelectorAll(".chips button")) {
+    button.setAttribute("aria-pressed", state.filters[button.dataset.name].has(Number(button.dataset.code)));
+  }
+  document.getElementById("measure").value = state.measure;
+  document.getElementById("clear").disabled = !hasFilters();
+
+  const cards = document.getElementById("cards");
+  cards.replaceChildren();
+  for (const [name, value, extra] of getCards()) {
+    const card = html("div", "card", cards);
+    html("div", "name", card, name);
+    html("div", "value", card, value);
+    html("div", "extra", card, extra);
+  }
+  showMessage();
+  drawCharts();
+  if (focused) {
+    const mark = document.querySelector(`[data-key="${focused}"]`);
+    if (mark) mark.focus({ preventScroll: true });
+  }
+}
+
+function showMessage() {
+  const message = document.getElementById("message");
+  if (state.page === "decisions") {
+    if (!document.getElementById("limit")) {
+      message.replaceChildren();
+      const label = html("label", "", message, "PD limit: ");
+      label.htmlFor = "limit";
+      const value = html("b", "", label);
+      value.id = "limitValue";
+      const slider = html("input", "", message);
+      Object.assign(slider, { id: "limit", type: "range", min: 1, max: 90 });
+      slider.addEventListener("input", () => { state.limit = Number(slider.value); render(); });
+      html("span", "note", message, "The limit changes the cards and the cost line. The decisions (Approve, Review, Decline) use the fixed app rule: 16%, 50%, and loans above 30% of income go to review.");
+    }
+    document.getElementById("limit").value = state.limit;
+    document.getElementById("limitValue").textContent = state.limit + "%";
+  } else if (state.page === "quality") {
+    message.textContent = "These are fixed results from the test loans. The filters do not change this page.";
+  } else {
+    message.replaceChildren();
+  }
+}
+
+function openPage(page) {
+  state.page = page;
+  const area = document.getElementById("charts");
+  area.replaceChildren();
+  PAGES[page].charts.forEach((chart, k) => {
+    const card = html("div", chart.onlyTable ? "chart list" : "chart", area);
+    const top = html("div", "top", card);
+    html("h3", "", top);
+    html("span", "note", top);
+    const button = html("button", "", top);
+    button.addEventListener("click", () => { state.tables[page + k] = !state.tables[page + k]; drawCharts(); });
+    html("div", "plot", card);
+  });
+  render();
+}
+
+/* ---------- 8. Build the buttons once ---------- */
+for (const page in PAGES) {
+  const button = html("button", "", document.getElementById("tabs"), PAGES[page].title);
+  button.dataset.page = page;
+  button.setAttribute("role", "tab");
+  button.addEventListener("click", () => openPage(page));
+}
+const measureList = document.getElementById("measure");
+for (const measure in MEASURES) {
+  html("option", "", measureList, MEASURES[measure].title).value = measure;
+}
+measureList.addEventListener("change", () => { state.measure = measureList.value; render(); });
+
+for (const name of dimensionNames) {
+  const group = html("fieldset", "slicer", document.getElementById("chipGroups"));
+  html("legend", "", group, dimensions[name].title);
+  const chips = html("div", "chips", group);
+  dimensions[name].values.forEach((value, code) => {
+    const button = html("button", "", chips, value);
+    button.dataset.name = name;
+    button.dataset.code = code;
+    button.addEventListener("click", () => { toggleFilter(name, code); render(); });
+  });
+}
+document.getElementById("clear").addEventListener("click", () => { clearFilters(); render(); });
+document.getElementById("openSlicers").addEventListener("click", event => {
+  const isOpen = document.getElementById("side").classList.toggle("open");
+  event.target.setAttribute("aria-expanded", isOpen);
+  event.target.textContent = isOpen ? "Filters ▴" : "Filters ▾";
+});
+
+openPage("overview");
+
+let timer;
+let lastWidth = innerWidth, lastHeight = innerHeight;
+addEventListener("resize", () => {
+  if (innerWidth === lastWidth && innerHeight === lastHeight) return;
+  lastWidth = innerWidth; lastHeight = innerHeight;
+  clearTimeout(timer);
+  timer = setTimeout(drawCharts, 120);
+});
+</script>
+</body>
+</html>

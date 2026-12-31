@@ -1,0 +1,6 @@
+model,cv_auc,cv_std,train_auc,test_auc,test_pr_auc,test_ks,test_brier,overfit_gap
+"1. Logistic regression, with grade",0.8701,0.0054,0.871,0.8705,0.6968,0.5904,0.1443,0.0005
+"2. Gradient boosting, with grade",0.9431,0.0016,0.973,0.9486,0.9072,0.7602,0.0504,0.0244
+"3. Logistic regression, no grade",0.818,0.0049,0.8188,0.8193,0.6322,0.4904,0.1698,-0.0005
+"4. Gradient boosting, no grade",0.8926,0.0042,0.9349,0.9058,0.8201,0.636,0.0821,0.0291
+5. App model,0.8909,0.005,0.9308,0.9041,0.814,0.6361,0.084,0.0267

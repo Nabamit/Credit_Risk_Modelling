@@ -1,0 +1,46 @@
+CREDIT MEMO
+===========
+
+Date: $date
+Prepared for: Loan officer
+Explanation written by: $writer
+Prompt version: $prompt_version
+
+1. APPLICANT
+------------
+Income:            $income a year
+Loan amount:       $loan_amount
+Loan-to-income:    $loan_to_income
+Home ownership:    $home
+Loan reason:       $loan_reason
+Years in work:     $years_in_work
+Defaulted before:  $default_before
+
+2. MODEL RESULT
+---------------
+Probability of default (PD): $pd
+Decision from the rule:      $decision
+
+Rule: approve below $approve_limit, review from $approve_limit to $decline_limit,
+decline from $decline_limit. A loan above $ratio_limit of income is never approved automatically.
+
+3. KEY RISKS
+------------
+$risks
+
+4. POSITIVE POINTS
+------------------
+$positives
+
+5. EXPLANATION FOR THE APPLICANT
+--------------------------------
+$explanation
+
+6. RECOMMENDATION
+-----------------
+$decision. This comes from the rule in part 2, not from a language model.
+
+NOTES
+-----
+This is a student project with simulated data. Do not use it for real decisions.
+The model does not use age, credit history, lender grade or interest rate.

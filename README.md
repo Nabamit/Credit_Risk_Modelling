@@ -1,132 +1,244 @@
-# Credit Risk Modelling with Generative AI
+# Credit Risk Modelling
 
-**Module:** Generative AI (Python, scikit-learn, SHAP, an LLM API, Streamlit)  **Dataset:** [Credit Risk Dataset (Kaggle, laotse)](https://www.kaggle.com/datasets/laotse/credit-risk-dataset)  **Column profile:** [DATA_PROFILE.md](DATA_PROFILE.md)
+A lender loses money when borrowers do not pay back their loans. This project studies 32,409 loans. It finds **who defaults more often**, builds a **model** that gives each applicant a risk score, and shows an **app** that explains the score in simple words.
 
----
+**Tools:** Python, pandas, SciPy, scikit-learn, SHAP, Streamlit, Plotly, Claude API (optional), Kaggle Notebooks
 
-## 1. Project description
+**Live dashboard:** [Open the interactive dashboard](https://nabamit.github.io/Credit_Risk_Modelling/Dashboard/dashboard.html)
 
-**Business context.** A lender wants to automate first-level credit decisions. It needs (a) an accurate, explainable **probability-of-default (PD) model**, and (b) a **GenAI layer** that turns each model decision into a clear explanation and a credit memo for loan officers, and that lets managers query the portfolio in plain English. The model must stay the decision-maker; the LLM only explains and summarises.
+**Report:** [Read the PDF report](Report/credit_risk_report.pdf)
 
-**Objective.** Clean the data, analyse default drivers, train and validate PD models (handling leakage and class imbalance), explain them with SHAP, then build an LLM-powered app that generates applicant explanations, credit memos and natural-language portfolio answers, with guardrails.
+![Demo of the app: form, risk score, reasons and memo](images/demo.gif)
 
-**Stakeholders.** Credit-risk team, loan officers, compliance / model-risk management, applicants (adverse-action notices).
+## Main results
 
-**Key questions**
-1. Which borrower and loan features drive default?
-2. How accurate is a PD model, with and without the lender's own grade and rate?
-3. Which applicants should be approved, reviewed or declined (threshold and cost)?
-4. How can an LLM explain decisions faithfully and safely?
+- **21.87%** of loans end in default (7,088 of 32,409). They hold 24.75% of the money lent.
+- **Loan size against income** is the strongest sign. Above 30% of income, the default rate jumps from 22.11% to 69.14%.
+- **All 2,357 renters** with a loan above 30% of income defaulted. For home owners and people with a mortgage it is only 23.97%.
+- The **app model** has a ROC-AUC of **0.904** on 6,482 test loans. It does not use the lender's grade, the interest rate or age.
+- With a PD limit of 16%, the cost of mistakes is **69.1% lower** than if every loan is approved. This uses the cost rule in [Step 4](#step-4-build-and-test-the-model).
 
-## 2. Dataset
+**PD** means probability of default: the chance that a loan is not paid back.
 
-`credit_risk_dataset.csv`: 32,581 loans × 12 columns.
+> The data is simulated. Do not use this project for real credit decisions.
 
-| Column | Meaning | Notes |
+![Default rate by loan-to-income, grade, income and home ownership](images/02_strongest_links.png)
+
+## Questions
+
+1. How big is the default problem?
+2. Which facts about the borrower are linked to default?
+3. Which facts about the loan are linked to default?
+4. Which risks together are the most dangerous?
+5. How well does the lender's own grade show the risk?
+6. Can a model find risky loans before the lender gives a grade?
+
+## File structure
+
+```
+Credit_Risk_Modelling/
+├── README.md                             Main page (you are here)
+├── LICENSE                               Licence file of this repo
+├── credit_risk_model.ipynb               Main notebook: cleaning, EDA, models and model tests
+├── app.py                                Streamlit app
+├── requirements.txt                      Python packages
+├── Raw_Data/
+│   └── raw_data.md                       Links to the raw data and what it contains
+├── Clean_Data/
+│   ├── clean_data.md                     What the clean file contains
+│   ├── credit_risk_cleaning.ipynb        Cleaning notebook
+│   └── credit_risk_clean.csv             Clean data
+├── Analysis/
+│   ├── analyze_data.md                   Tests used and what they showed
+│   └── credit_risk_analysis.ipynb        Analysis notebook
+├── Dashboard/
+│   ├── dashboard.md                      Pages, slicers and how to open it
+│   ├── credit_risk_story.ipynb           The story in charts. It makes the dashboard data
+│   ├── dashboard.html                    Interactive dashboard
+│   ├── dashboard_data.js                 Data used by the dashboard
+│   └── outputs/                          Every story chart as PNG and HTML
+├── Report/
+│   └── credit_risk_report.pdf            Full report
+├── model/                                Saved model and its result tables
+├── helpers/                              Python functions used by the app
+├── prompts/                              Prompt files with version numbers
+├── tests/                                Tests for numbers, explanations and the model
+└── images/                               Pictures used on this page
+```
+
+## Step by step
+
+### Step 1. Get the raw data
+
+**Where:** [Raw_Data/raw_data.md](Raw_Data/raw_data.md)
+
+The data is the [Credit Risk Dataset](https://www.kaggle.com/datasets/laotse/credit-risk-dataset) from Kaggle. It has 32,581 loans and 12 columns.
+
+### Step 2. Clean the data
+
+**Where:** [Clean_Data/credit_risk_cleaning.ipynb](Clean_Data/credit_risk_cleaning.ipynb) | **Details:** [Clean_Data/clean_data.md](Clean_Data/clean_data.md)
+
+| Problem | Found | What was done |
 |---|---|---|
-| `person_age` | Age | 5 rows over 100 (max 144) |
-| `person_income` | Annual income | 4k – 6M, heavily skewed |
-| `person_home_ownership` | RENT / MORTGAGE / OWN / OTHER | |
-| `person_emp_length` | Years employed | 2.7% missing; 2 rows over 60 |
-| `loan_intent` | EDUCATION / MEDICAL / VENTURE / PERSONAL / DEBTCONSOLIDATION / HOMEIMPROVEMENT | |
-| `loan_grade` | A–G (lender's risk grade) | **Leakage risk** |
-| `loan_amnt` | Loan amount | 500 – 35,000 |
-| `loan_int_rate` | Interest rate | 9.6% missing; set by grade (**leakage risk**) |
-| `loan_status` | **Target**: 1 = default | 21.8% |
-| `loan_percent_income` | Loan ÷ income | |
-| `cb_person_default_on_file` | Past default Y/N | |
-| `cb_person_cred_hist_length` | Credit history (years) | |
+| Copies of other rows | 165 | Removed |
+| Age above 100 | 5 | Removed |
+| More than 60 years in work | 2 | Removed |
+| Missing years in work | 895 | Kept empty and marked |
+| Missing interest rate | 3,116 | Kept empty and marked |
+| Wrong loan-to-income ratio | 375 | Calculated again in a new column |
 
----
+The last problem is important. All 375 loans with a wrong ratio were defaults. So the mistake gave away the answer. This is called a **data leak**. The model uses the new, correct column.
 
-## 3. Data cleaning
+### Step 3. Analyse the data
 
-| # | Step | Code idea | Result |
-|---|---|---|---|
-| 1 | Remove exact duplicates | `df.drop_duplicates()` | −165 rows |
-| 2 | Remove impossible ages / employment | `age ≤ 100`, `emp_length ≤ 60` | −7 rows → **32,409 rows** |
-| 3 | Impute `loan_int_rate` **within grade** | `groupby('loan_grade').transform(lambda s: s.fillna(s.median()))` | Rates are priced by grade |
-| 4 | Impute `person_emp_length` | Median, plus a `emp_missing` flag | |
-| 5 | Transform skewed income | `log_income = np.log(person_income)` | |
-| 6 | Encode | One-hot for home ownership, intent and default-on-file; ordinal for grade (only in the "with grade" model) | |
-| 7 | Split **before** fitting anything | `train_test_split(stratify=y, test_size=0.2, random_state=42)` | No leakage from imputation or scaling |
-| 8 | Pipeline | `ColumnTransformer` + model in one `Pipeline` | Same transforms in training and in the app |
-| 9 | Data checks | Interest rate ranges overlap across grades C–E (min 6.0%) | Flag as a data-quality note |
+**Where:** [Analysis/credit_risk_analysis.ipynb](Analysis/credit_risk_analysis.ipynb) | **Details:** [Analysis/analyze_data.md](Analysis/analyze_data.md)
 
----
+The analysis looks at one column, then two together, then three. It has 11 hypothesis tests with effect sizes.
 
-## 4. Exploratory data analysis (EDA)
+### Step 4. Build and test the model
 
-- Target balance (21.9% default) and its implication: use stratification and class weights, and judge models by PR-AUC/recall, not accuracy
-- **Default rate by** grade, home ownership, intent, past default, income quintile, loan-to-income band, age band (bar charts with a baseline line)
-- Box plots of income, loan amount, rate and loan-to-income by status
-- Correlation heat map; **WoE / Information Value** table to rank features the way credit scorecards do
-- Interest-rate distribution by grade (shows why grade and rate are near-duplicates of the lender's judgement)
+**Where:** [credit_risk_model.ipynb](credit_risk_model.ipynb)
 
----
+Five models were trained on 25,927 loans and tested on 6,482 other loans.
 
-## 5. Modelling & testing
-
-### A. Models
-
-| Model | Features | ROC-AUC | PR-AUC | KS |
+| Model | ROC-AUC | PR-AUC | KS | Brier |
 |---|---|---|---|---|
-| Logistic Regression (balanced) | all incl. grade & rate | 0.876 | 0.710 | 0.61 |
-| Gradient Boosting (HistGB) | all incl. grade & rate | **0.948** | **0.906** | **0.76** |
-| Logistic Regression | **without** grade & rate | 0.818 | 0.630 | 0.49 |
-| Gradient Boosting | **without** grade & rate | 0.904 | 0.821 | 0.65 |
+| 1. Logistic regression, with grade | 0.8705 | 0.6968 | 0.5904 | 0.1443 |
+| 2. Gradient boosting, with grade | 0.9486 | 0.9072 | 0.7602 | 0.0504 |
+| 3. Logistic regression, no grade | 0.8193 | 0.6322 | 0.4904 | 0.1698 |
+| 4. Gradient boosting, no grade | 0.9058 | 0.8201 | 0.6360 | 0.0821 |
+| **5. App model** | **0.9041** | **0.8140** | **0.6361** | **0.0840** |
 
-*(80/20 stratified split, random_state = 42. Reproduce these and add cross-validation.)*
+Higher is better for the first three scores. Lower is better for Brier.
 
-**Leakage discussion:** grade and rate add ~4–6 AUC points but are the lender's own risk view. Use the "without" model if the goal is to *replace* manual grading, or "with" if grading already happens upstream. Document the choice.
+**Why is model 2 not in the app?** It uses the lender's grade and interest rate. A new applicant does not have them yet. The app model also leaves out age and credit history.
 
-### B. Model testing checklist
+The app gives one of three decisions:
 
-| Test | Method | Pass condition |
+| Decision | Rule | Share of test loans | Real default rate |
+|---|---|---|---|
+| Approve | PD below 16% | 63.01% | 5.36% |
+| Review | PD from 16% to 50%, or loan above 30% of income | 24.16% | 27.59% |
+| Decline | PD of 50% or more | 12.84% | 92.19% |
+
+The 16% limit has the lowest cost on the training loans. The cost rule is: a missed default costs 5, and a stopped good loan costs 1. The 5 is an assumption from the project instructions.
+
+| Model test | Result | Needed |
 |---|---|---|
-| Generalisation | 5-fold stratified CV | AUC std < 0.01 |
-| Overfitting | Train vs test AUC gap | < 0.03 |
-| Calibration | Reliability curve, Brier score | Predicted PD ≈ observed default per decile |
-| Threshold | Cost matrix (e.g. missed default = 5× a rejected good loan) | Choose the threshold that minimises expected cost; report recall and precision there |
-| Stability | PSI of score distribution between train and test | PSI < 0.1 |
-| Fairness | Approval rate and default rate by age band; equal-opportunity gap | Gap documented; no protected attributes in explanations |
-| Explainability | SHAP global + local; sign checks (higher loan-to-income → higher PD) | Directions make business sense |
+| Same score on different parts of the data (standard deviation) | 0.005 | below 0.01 |
+| Overfitting: training AUC minus test AUC | 0.0267 | below 0.03 |
+| Biggest gap between PD and real default rate | 0.0455 | below 0.05 |
+| Cost at 16% against cost at 50% | 2,193 and 3,320 | lower |
+| Stability (PSI) | 0.0031 | below 0.1 |
+| Lowest approval rate / highest approval rate, by age | 0.86 | at least 0.8 |
+| Reasons that make sense (SHAP) | 5 of 5 | all |
 
-### C. Generative AI layer and its tests
+![Importance of each fact in the app model](images/shap_importance.png)
 
-1. **Applicant explanation.** Prompt = applicant features + PD + risk band + top-5 SHAP factors (name, value, direction). The LLM returns a plain-language explanation and 3–4 adverse-action reasons. **The LLM never sees or changes the decision logic.**
-2. **Credit memo.** A fixed template: profile summary → PD and band → key risks → mitigants → recommendation (from the rule, not the LLM).
-3. **Portfolio Q&A (tool use).** The user asks, "Default rate for renters with debt-consolidation loans?" The LLM calls a `query_portfolio(filters)` tool → pandas runs it → the LLM summarises the returned numbers.
-4. **GenAI tests:**
-   - *Faithfulness:* every factor the LLM mentions must be in the SHAP top-5 list (automated string check over 100 sampled applicants).
-   - *Number accuracy:* the PD and amounts in the text must equal the model output (regex check).
-   - *No protected attributes:* age must not appear as a reason (blocklist check).
-   - *Consistency:* the same input gives the same reasons (temperature 0); log prompts and responses.
-   - *Q&A accuracy:* compare 20 answers against hand-written pandas results.
+### Step 5. Use the app
 
----
+**Where:** [app.py](app.py) | **Prompts:** [prompts/](prompts/README.md)
 
-## 6. Observations (from this data)
+1. Fill in the form.
+2. See the PD and the decision.
+3. See the reasons in a SHAP chart.
+4. Read the explanation in simple words.
+5. Download the credit memo.
 
-1. **After cleaning:** 32,409 loans, **21.9% default**.
-2. **Lender grade is extremely predictive:** default rises from A 10% → B 16% → C 21% → **D 59% → E 65% → F 71% → G 98%**. There's a cliff between C and D.
-3. **Affordability is the strongest borrower-side signal:** loan-to-income ≤ 10% → 12% default; 20–30% → 22%; **30–40% → 69%; above 40% → 74%**.
-4. **Income:** the bottom income quintile (≤ $35k) defaults at **43%**, the top quintile at 9%.
-5. **Housing:** renters 31.6% and "other" 31.1% vs mortgage 12.6% and **owners 7.5%**.
-6. **History:** applicants with a previous default default at **37.9%** vs 18.4% without.
-7. **Purpose:** debt consolidation (28.7%), medical (26.8%) and home improvement (26.2%) are riskiest; venture (14.9%) and education (17.3%) are safest.
-8. **Age is not a driver** (21–26% across bands). That's good for fairness, since age can be excluded without hurting accuracy.
-9. **Models:** gradient boosting reaches **AUC 0.95** (0.90 without grade and rate) and clearly beats logistic regression. Grade and rate add ~4–6 AUC points.
+A second page answers questions about all loans.
 
-## 7. Recommendations
+**The model makes the decision, not the language model.** The language model only writes the text. Before the text is shown, [checks](helpers/checks.py) look for wrong numbers, wrong reasons and forbidden words. If a check fails, the app uses a simple text with fixed sentences. It also does this when there is no API key.
 
-1. **Hard affordability rule:** refer or decline when loan-to-income > 30% (default jumps from 22% to 69%+), whatever the other factors.
-2. **Use the gradient-boosting PD model** for approve / review / decline bands, with the threshold set from a cost matrix, not 0.5.
-3. **Re-examine grades D–G:** with 59–98% default, these loans are rarely profitable even at high rates. Tighten eligibility or require collateral.
-4. **Price for housing and history:** renters and prior defaulters need a risk premium or smaller limits; owners can get faster approvals.
-5. **Deploy the LLM as an explainer only,** with faithfulness and protected-attribute checks in CI. Loan officers get memos in seconds and applicants get clear adverse-action reasons.
-6. **Model governance:** monitor PSI monthly, recalibrate quarterly, and keep a fairness report by age band.
+### Step 6. Open the dashboard
 
-## 8. Deliverables
+**Where:** [Dashboard/dashboard.html](Dashboard/dashboard.html) | **Details:** [Dashboard/dashboard.md](Dashboard/dashboard.md)
 
-`credit_risk_model.ipynb` (cleaning → EDA → models → tests), `app.py` (Streamlit: applicant form → PD → SHAP chart → LLM explanation → downloadable memo), `prompts/` (versioned templates), `tests/` (faithfulness and number checks), and a README with metrics, a demo GIF, limitations and fairness notes.
+The dashboard has five pages: Overview, Borrowers, Risks together, Decisions and Model quality. [Open it here](https://nabamit.github.io/Credit_Risk_Modelling/Dashboard/dashboard.html). The notebook [credit_risk_story.ipynb](Dashboard/credit_risk_story.ipynb) makes its data.
+
+![First page of the dashboard](images/dashboard.png)
+
+### Step 7. Read the report
+
+**Where:** [Report/credit_risk_report.pdf](Report/credit_risk_report.pdf)
+
+The report tells the full story, from the raw data to the conclusion.
+
+## Results
+
+| Question | Answer |
+|---|---|
+| 1. How big is the problem? | 21.87% of loans and 24.75% of the money are in default |
+| 2. Which borrower facts matter? | Lowest income group (43.32%), renting (31.61%) and a past default (37.86%). Age has almost no link |
+| 3. Which loan facts matter? | A loan above 30% of income. The loan reason has a smaller effect: from 14.86% (venture) to 28.68% (debt consolidation) |
+| 4. Which risks together? | Renting **and** a loan above 30% of income: all 2,357 loans defaulted |
+| 5. Does the lender's grade work? | Yes. The rate goes from 9.96% (A) to 98.44% (G), with a big jump between C (20.76%) and D (59.05%) |
+| 6. Can a model find risk without the grade? | Yes. ROC-AUC is 0.904. Without the easy loans (renters above 30%) it is 0.856 |
+
+### Renting and a big loan together
+
+![Default rate by home ownership and loan-to-income](images/04_home_and_ratio.png)
+
+### More risks, more defaults
+
+A loan gets one flag for each risk: renting, a loan above 30% of income, the lowest income group, a past default.
+
+![Default rate by number of risk flags](images/06_risk_flags.png)
+
+### The PD is close to the real default rate
+
+![Model PD against the real default rate](images/08_calibration.png)
+
+## Fairness notes
+
+- The model does not use age. It also does not use credit history, because it can be a hidden sign of age.
+- We still compared age groups. The approval rate is 61.29% for ages 20-25 and 71.29% for ages 41 and above. The ratio is 0.86. A common rule asks for at least 0.8.
+- Among people who **did pay back**, 74.98% of the youngest group and 84.46% of the oldest group were approved. This is a **gap of 9.48 points**. It was not fixed, only measured.
+- The oldest group has only 310 test loans, so its numbers are less certain.
+- The data has no gender, race or address. So we **cannot** check fairness for these groups.
+- The explanation text may not mention age, gender, race or religion. A test checks this.
+
+![Approval of people who paid back, by age group](images/11_fairness.png)
+
+## Conclusion
+
+The loan size against income is the most important sign, and it is most dangerous for renters. A simple rule "refuse every loan above 30% of income" is too strict, because most home owners in this group pay back. It is better to use the PD: approve low risk, check medium risk by hand, and decline high risk.
+
+## Limits
+
+- **The data is simulated.** A group with exactly 100% defaults is not normal in real life. Real scores would probably be lower.
+- **Only given loans are in the data.** People who were refused are missing.
+- **There are no dates.** We cannot test the model on later loans.
+- **The cost of 5 to 1 is an assumption.** Another cost gives another limit.
+- **The results show links, not causes.**
+- **The language model was not tested live.** No API key was available. The tests use a fake language model, and the demo shows the simple text.
+- The dashboard's Decisions page uses all 32,409 loans, and the model notebook uses 6,482 test loans. So the numbers there are a little different.
+
+## How to run
+
+You need Python 3.12.
+
+```bash
+git clone https://github.com/Nabamit/Credit_Risk_Modelling.git
+cd Credit_Risk_Modelling
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+Run the tests:
+
+```bash
+pytest tests
+```
+
+**Optional:** to let the language model write the explanation, set an API key first. Use `set ANTHROPIC_API_KEY=your-key` in Windows cmd, `$env:ANTHROPIC_API_KEY="your-key"` in PowerShell, or `export ANTHROPIC_API_KEY=your-key` on Mac and Linux. Each explanation then costs a small amount of money.
+
+**Order of the notebooks:** cleaning, analysis, `credit_risk_model.ipynb`, story.
+
+## Data source and licence
+
+- **Data:** [Credit Risk Dataset](https://www.kaggle.com/datasets/laotse/credit-risk-dataset) on Kaggle, shared by laotse. Licence: CC0 (public domain).
+- **Code:** see [LICENSE](LICENSE).
+
+## Author
+
+**Nabamit Dutta** | [GitHub](https://github.com/Nabamit)

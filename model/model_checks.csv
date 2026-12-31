@@ -1,0 +1,8 @@
+test,result,limit,passed
+Generalisation: std of AUC in 5 folds,0.005,below 0.01,True
+Overfitting: train AUC - test AUC,0.0267,below 0.03,True
+Calibration: biggest gap in 10 PD groups,0.0455,below 0.05,True
+Threshold: cost at the best limit (limit 50% costs 3320),2193,lower than at 50%,True
+Stability: PSI,0.0031,below 0.1,True
+"Fairness: gap written down, lowest / highest approval rate",0.86,at least 0.8,True
+Explainability: SHAP directions that make sense,5 of 5,all,True

@@ -1,0 +1,5 @@
+age_group,loans,approval_rate,real_default_rate,approved_if_paid
+20-25,3025,61.29,22.71,74.98
+26-30,1869,63.67,21.88,76.78
+31-40,1278,64.08,20.58,76.75
+41 and above,310,71.29,19.03,84.46

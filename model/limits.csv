@@ -1,0 +1,4 @@
+limit,stopped_percent,defaults_caught_percent,right_when_stopped_percent,cost
+0.16,35.07,84.27,52.57,2193
+0.3,20.92,68.55,71.68,2614
+0.5,12.84,54.09,92.19,3320

@@ -1,0 +1,8 @@
+factor,importance
+Loan-to-income,0.8858
+Home ownership,0.6903
+Income,0.6498
+Loan reason,0.4007
+Default before,0.3144
+Loan amount,0.1435
+Years in work,0.1397

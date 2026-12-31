@@ -1,0 +1,4 @@
+decision,loans,defaults,average_pd,real_default_rate,share_of_loans
+Approve,4084,219,0.0645,0.0536,0.6301
+Review,1566,432,0.2629,0.2759,0.2416
+Decline,832,767,0.8958,0.9219,0.1284

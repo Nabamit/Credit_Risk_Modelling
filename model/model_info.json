@@ -1,0 +1,15 @@
+{
+  "model_name": "Gradient boosting without grade, rate, age and credit history",
+  "approve_limit": 0.16,
+  "decline_limit": 0.5,
+  "loan_to_income_limit": 0.3,
+  "cost_missed_default": 5,
+  "cost_stopped_good_loan": 1,
+  "training_loans": 25927,
+  "test_loans": 6482,
+  "test_auc_without_easy_loans": 0.8561,
+  "saving_percent": 69.1,
+  "psi": 0.0031,
+  "fairness_gap_points": 9.48,
+  "approval_ratio": 0.86
+}
